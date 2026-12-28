@@ -337,6 +337,16 @@ class SystemProbe:
         if rc_ld == 0 and out_ld:
             ldconfig_libcuda = "libcuda.so.1" in out_ld
 
+        # 9. /dev/shm capacity check (Docker default 64 MiB triggers PyTorch DataLoader Bus errors)
+        dev_shm_mib: int | None = None
+        shm_path = self._sys("/dev/shm")
+        if self.root_dir == Path("/") and _safe_is_dir(shm_path):
+            try:
+                st = os.statvfs(shm_path)
+                dev_shm_mib = int((st.f_frsize * st.f_blocks) // (1024 * 1024))
+            except OSError:
+                dev_shm_mib = None
+
         return CudaSnapshot(
             os_name=os_name,
             os_id=os_id,
@@ -372,4 +382,5 @@ class SystemProbe:
             dev_nvidia_readable=dev_readable,
             wsl_shadow_libcuda_paths=tuple(wsl_shadows),
             ldconfig_has_libcuda=ldconfig_libcuda,
+            dev_shm_mib=dev_shm_mib,
         )

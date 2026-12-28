@@ -65,6 +65,7 @@ class CudaSnapshot:
     dev_nvidia_readable: bool = True
     wsl_shadow_libcuda_paths: tuple[str, ...] = ()
     ldconfig_has_libcuda: bool | None = None
+    dev_shm_mib: int | None = None
 
     @property
     def pkg_manager(self) -> str:
@@ -121,6 +122,7 @@ class CudaSnapshot:
             "dev_nvidia_readable": self.dev_nvidia_readable,
             "wsl_shadow_libcuda_paths": list(self.wsl_shadow_libcuda_paths),
             "ldconfig_has_libcuda": self.ldconfig_has_libcuda,
+            "dev_shm_mib": self.dev_shm_mib,
         }
 
 

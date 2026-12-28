@@ -2,6 +2,18 @@
 
 All notable changes to `cudadoc` will be documented in this file.
 
+## [0.5.0] - 2026-12-28
+
+### Added
+- **`nvcc` vs PyTorch CUDA wheel ABI mismatch check (`CU022`)**: Catches mismatches between system `nvcc` and installed PyTorch `cuXYZ` wheel versions that break CUDA C++ extension builds (`flash-attn`, `vllm`, custom ops).
+- **Container `/dev/shm` `< 256 MiB` check (`CU023`)**: Flags Docker's 64 MiB default `/dev/shm` limit before multi-worker `DataLoader` / NCCL triggers `SIGBUS` crashes.
+
+## [0.5.0] - 2026-12-28
+
+### Added
+- **`nvcc` vs PyTorch CUDA wheel ABI mismatch check (`CU022`)**: Flags mismatched `nvcc` and `torch+cuXYZ` CUDA major/minor versions before `flash-attn` / `cpp_extension` builds fail mid-compile.
+- **Container `/dev/shm` `< 256 MiB` SIGBUS trap (`CU023`)**: Detects Docker's 64 MiB default `/dev/shm` inside containers before multi-worker PyTorch `DataLoader` crashes with `Bus error`.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added

@@ -1,4 +1,4 @@
-"""20-rule zero-dependency NVIDIA/CUDA/PyTorch/Docker/WSL2 diagnostic engine + HTML/Markdown renderers."""
+"""23-rule zero-dependency NVIDIA/CUDA/PyTorch/Docker/WSL2 diagnostic engine + HTML/Markdown renderers."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def recommend_pytorch_install(snapshot: CudaSnapshot) -> tuple[str, str, str]:
 
 
 def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
-    """Evaluate all 20 read-only NVIDIA/CUDA/PyTorch/Docker/WSL2 rules."""
+    """Evaluate all 23 read-only NVIDIA/CUDA/PyTorch/Docker/WSL2 rules."""
     findings: list[Finding] = []
     rec_tag, rec_uv, rec_pip = recommend_pytorch_install(snapshot)
 
@@ -546,6 +546,57 @@ def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
                 suggestion_en="Recreate a clean venv/uv env and install packages from a single PyTorch/CUDA index.",
                 suggestion_zh="建议重建洁净虚拟环境，仅从同一 CUDA 版本的索引源安装依赖。",
                 category="pytorch",
+            )
+        )
+
+    # CU022: `nvcc` toolkit major.minor differs from installed PyTorch CUDA wheel (breaks CUDA C++ extension builds)
+    torch_cu_ver = _cuda_tag_to_tuple(snapshot.torch_cuda_tag)
+    nvcc_cu_ver = parse_version_tuple(snapshot.nvcc_version)
+    if torch_cu_ver and nvcc_cu_ver and torch_cu_ver != nvcc_cu_ver:
+        sev = "WARN" if torch_cu_ver[0] == nvcc_cu_ver[0] else "ERROR"
+        findings.append(
+            Finding(
+                code="CU022",
+                severity=sev,
+                title_en=(
+                    f"`nvcc` ({snapshot.nvcc_version}) != PyTorch wheel CUDA ({torch_cu_ver[0]}.{torch_cu_ver[1]}) "
+                    "— compiling CUDA extensions (`flash-attn`/`vllm`) will fail"
+                ),
+                title_zh=(
+                    f"`nvcc`（CUDA {snapshot.nvcc_version}）与 PyTorch 编译版本（CUDA {torch_cu_ver[0]}.{torch_cu_ver[1]}）不一致"
+                    "——编译 CUDA 扩展（如 `flash-attn`/`vllm`）会报版本不匹配"
+                ),
+                detail_en=(
+                    "PyTorch's `cpp_extension` enforces matching CUDA major (and often minor) versions between `nvcc` and `torch.version.cuda`. "
+                    "Runtime inference usually works, but `pip install --no-build-isolation` for CUDA extensions aborts immediately."
+                ),
+                detail_zh=(
+                    "纯推理通常不受影响，但安装或编译自定义 CUDA C++ 扩展时 PyTorch `cpp_extension` 会直接因 CUDA 版本不一致而报错退出。"
+                ),
+                suggestion_en="Point `CUDA_HOME` via `eval \"$(cudadoc env --cuda /usr/local/cuda-X.Y)\"` or reinstall PyTorch matching your `nvcc`.",
+                suggestion_zh="用 `eval \"$(cudadoc env --cuda /usr/local/cuda-X.Y)\"` 对齐 `nvcc`，或重装与本机 `nvcc` 一致的 PyTorch 轮子。",
+                category="toolkit",
+            )
+        )
+
+    # CU023: Tiny `/dev/shm` (< 256 MiB, classic Docker default 64 MiB) causes PyTorch DataLoader Bus errors
+    if snapshot.dev_shm_mib is not None and snapshot.dev_shm_mib < 256:
+        findings.append(
+            Finding(
+                code="CU023",
+                severity="WARN",
+                title_en=f"Critically small `/dev/shm` ({snapshot.dev_shm_mib} MiB < 256 MiB) — multi-worker PyTorch DataLoader / NCCL will crash with Bus error",
+                title_zh=f"`/dev/shm` 共享内存过小（仅 {snapshot.dev_shm_mib} MiB < 256 MiB）——PyTorch DataLoader 多进程或 NCCL 易触发 `SIGBUS` 崩溃",
+                detail_en=(
+                    "Docker containers default to a 64 MiB `/dev/shm` tmpfs. Multi-worker PyTorch `DataLoader(num_workers>0)` "
+                    "and shared-memory IPC exhaust 64 MiB immediately with `ERROR: Unexpected bus error encountered in worker`."
+                ),
+                detail_zh=(
+                    "Docker 容器默认仅分配 64 MiB `/dev/shm`，开启多进程 DataLoader 或跨进程张量共享时会瞬间触发 `Bus error (SIGBUS)`。"
+                ),
+                suggestion_en="Restart the container with `--shm-size=8g` (or `--ipc=host`), or set `DataLoader(num_workers=0)` as a temporary workaround.",
+                suggestion_zh="启动容器时增加 `--shm-size=8g`（或 `--ipc=host`），或临时将 `DataLoader` 的 `num_workers` 设为 `0`。",
+                category="docker",
             )
         )
 

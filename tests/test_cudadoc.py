@@ -266,6 +266,33 @@ class CudaDocTests(unittest.TestCase):
         parsed = json.loads(buf.getvalue())
         self.assertEqual(parsed["matches"][0]["sm"], "sm_89")
 
+    def test_v050_nvcc_torch_abi_and_dev_shm(self) -> None:
+        s_abi = CudaSnapshot(
+            gpus=[GpuDevice("NVIDIA GeForce RTX 5060 Ti", "590.48", "12.0", 16311, 15000)],
+            driver_version="590.48",
+            driver_max_cuda="13.1",
+            nvcc_version="12.4",
+            torch_version="2.7.0+cu128",
+            torch_cuda_tag="cu128",
+            dev_shm_mib=64,
+        )
+        codes = {f.code for f in run_diagnostics(s_abi)}
+        self.assertIn("CU022", codes)
+        self.assertIn("CU023", codes)
+
+        s_ok = CudaSnapshot(
+            gpus=[GpuDevice("NVIDIA GeForce RTX 5060 Ti", "590.48", "12.0", 16311, 15000)],
+            driver_version="590.48",
+            driver_max_cuda="13.1",
+            nvcc_version="12.8",
+            torch_version="2.7.0+cu128",
+            torch_cuda_tag="cu128",
+            dev_shm_mib=8192,
+        )
+        codes_ok = {f.code for f in run_diagnostics(s_ok)}
+        self.assertNotIn("CU022", codes_ok)
+        self.assertNotIn("CU023", codes_ok)
+
 
 if __name__ == "__main__":
     unittest.main()
