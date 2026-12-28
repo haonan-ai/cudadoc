@@ -2,6 +2,13 @@
 
 All notable changes to `cudadoc` will be documented in this file.
 
+## [0.3.0] - 2026-12-28
+
+### Added
+- **Mixed `nvidia-*-cu11` + `nvidia-*-cu12` wheel collision check (`CU021`)**: Catches mixed CUDA 11 & CUDA 12 pip wheel libraries (`nvidia-cublas-*`, `nvidia-cudnn-*`, `nvidia-cuda-runtime-*`) inside the same virtual environment before cuDNN ABI segfaults hit.
+- **Eval-safe multi-CUDA aligner (`cudadoc env --cuda <DIR> --shell sh|fish`)**: Generates clean `CUDA_HOME`, `CUDA_PATH`, `PATH`, and `LD_LIBRARY_PATH` exports without mutating `.bashrc`.
+- **Native Ubuntu/Debian `.deb` builder (`scripts/build_deb.py`)** and terminal demo SVG (`assets/demo.svg`).
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

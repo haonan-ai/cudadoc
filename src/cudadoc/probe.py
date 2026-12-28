@@ -277,7 +277,20 @@ class SystemProbe:
         torch_tag = parse_torch_cuda_tag(torch_ver)
         ml_pkgs: list[str] = []
         if self.root_dir == Path("/"):
-            for pkg_name in ("onnxruntime", "onnxruntime-gpu", "triton", "bitsandbytes", "flash-attn", "vllm"):
+            for pkg_name in (
+                "onnxruntime",
+                "onnxruntime-gpu",
+                "triton",
+                "bitsandbytes",
+                "flash-attn",
+                "vllm",
+                "nvidia-cublas-cu11",
+                "nvidia-cublas-cu12",
+                "nvidia-cudnn-cu11",
+                "nvidia-cudnn-cu12",
+                "nvidia-cuda-runtime-cu11",
+                "nvidia-cuda-runtime-cu12",
+            ):
                 try:
                     importlib.metadata.version(pkg_name)
                     ml_pkgs.append(pkg_name)

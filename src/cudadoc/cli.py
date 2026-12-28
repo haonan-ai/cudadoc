@@ -9,6 +9,7 @@ from pathlib import Path
 from cudadoc import __version__
 from cudadoc.doctor import (
     recommend_pytorch_install,
+    render_cuda_env_snippet,
     render_doctor_html,
     render_doctor_markdown,
     render_doctor_report,
@@ -28,7 +29,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub = p.add_subparsers(dest="cmd")
 
-    p_doc = sub.add_parser("doctor", help="Run read-only 18-rule NVIDIA/CUDA/PyTorch/Docker health check.")
+    p_doc = sub.add_parser("doctor", help="Run read-only 21-rule NVIDIA/CUDA/PyTorch/Docker health check.")
     p_doc.add_argument("--lang", choices=("en", "zh"), default=None, help="Output language (en|zh)")
     p_doc.add_argument("--json", action="store_true", help="Output structured JSON report")
     p_doc.add_argument("--markdown", "--md", action="store_true", help="Output GitHub-Flavored Markdown table")
@@ -37,6 +38,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_rec = sub.add_parser("torch-cmd", help="Print the exact PyTorch uv/pip install command matched to your GPU & driver.")
     p_rec.add_argument("--lang", choices=("en", "zh"), default=None, help="Output language (en|zh)")
     p_rec.add_argument("--json", action="store_true", help="Output JSON")
+
+    p_env = sub.add_parser("env", help="Print eval-safe shell exports aligning CUDA_HOME/PATH/LD_LIBRARY_PATH to one toolkit.")
+    p_env.add_argument("--cuda", default="", help="CUDA toolkit directory (default: newest installed /usr/local/cuda-*)")
+    p_env.add_argument("--shell", choices=("sh", "fish"), default="sh", help="Shell syntax (sh|fish)")
+    p_env.add_argument("--lang", choices=("en", "zh"), default=None, help="Output language (en|zh)")
 
     return p
 
@@ -59,6 +65,14 @@ def main(argv: list[str] | None = None) -> int:
         print(pick(lang, f"Recommended PyTorch wheel tag: {tag}", f"推荐匹配的 PyTorch CUDA 版本：{tag}"))
         print(f"  uv : {uv_cmd}")
         print(f"  pip: {pip_cmd}")
+        return 0
+
+    if args.cmd == "env":
+        target_dir = args.cuda.strip() or (snap.cuda_install_dirs[-1] if snap.cuda_install_dirs else "")
+        if not target_dir:
+            print(pick(lang, "# No /usr/local/cuda-* toolkit detected; pass --cuda /path/to/cuda", "# 未检测到 /usr/local/cuda-* 目录，请通过 --cuda 指定路径"))
+            return 1
+        print(render_cuda_env_snippet(target_dir, shell=args.shell), end="")
         return 0
 
     if args.cmd == "doctor":

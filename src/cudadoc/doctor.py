@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import re
+import shlex
 
 from cudadoc import __version__
 from cudadoc.i18n import pick
@@ -525,6 +526,29 @@ def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
             )
         )
 
+    # CU021: Mixed NVIDIA CUDA 11 & CUDA 12 pip wheel libraries in the same Python environment
+    cu11_pkgs = sorted(p for p in pkgs if p.startswith("nvidia-") and p.endswith("-cu11"))
+    cu12_pkgs = sorted(p for p in pkgs if p.startswith("nvidia-") and p.endswith("-cu12"))
+    if cu11_pkgs and cu12_pkgs:
+        findings.append(
+            Finding(
+                code="CU021",
+                severity="ERROR",
+                title_en=f"Mixed CUDA 11 & CUDA 12 NVIDIA wheels in the same venv ({cu11_pkgs[0]} vs {cu12_pkgs[0]})",
+                title_zh=f"同一 Python 环境混装了 CUDA 11 与 CUDA 12 的 `nvidia-*` 轮子（{cu11_pkgs[0]} 与 {cu12_pkgs[0]}）",
+                detail_en=(
+                    f"Detected both cu11 ({', '.join(cu11_pkgs)}) and cu12 ({', '.join(cu12_pkgs)}) packages. "
+                    "Mixed cuBLAS/cuDNN wheels cause segfaults and `libcudnn_ops_infer.so` ABI crashes."
+                ),
+                detail_zh=(
+                    f"同时存在 cu11（{', '.join(cu11_pkgs)}）与 cu12（{', '.join(cu12_pkgs)}）轮子，极易引发 cuBLAS/cuDNN ABI 段错误崩溃。"
+                ),
+                suggestion_en="Recreate a clean venv/uv env and install packages from a single PyTorch/CUDA index.",
+                suggestion_zh="建议重建洁净虚拟环境，仅从同一 CUDA 版本的索引源安装依赖。",
+                category="pytorch",
+            )
+        )
+
     if not findings:
         findings.append(
             Finding(
@@ -537,6 +561,27 @@ def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
             )
         )
     return findings
+
+
+def render_cuda_env_snippet(cuda_dir: str, *, shell: str = "sh") -> str:
+    """Render eval-safe shell exports aligning `CUDA_HOME`, `PATH`, and `LD_LIBRARY_PATH` to `cuda_dir`."""
+    clean_dir = cuda_dir.rstrip("/")
+    q_dir = shlex.quote(clean_dir)
+    q_bin = shlex.quote(f"{clean_dir}/bin")
+    q_lib = shlex.quote(f"{clean_dir}/lib64")
+    if shell == "fish":
+        return (
+            f"set -gx CUDA_HOME {q_dir}\n"
+            f"set -gx CUDA_PATH {q_dir}\n"
+            f"fish_add_path -P {q_bin}\n"
+            f"set -gx LD_LIBRARY_PATH {q_lib} $LD_LIBRARY_PATH\n"
+        )
+    return (
+        f"export CUDA_HOME={q_dir}\n"
+        f"export CUDA_PATH={q_dir}\n"
+        f'export PATH={q_bin}:"$PATH"\n'
+        f'export LD_LIBRARY_PATH={q_lib}:"${{LD_LIBRARY_PATH:-}}"\n'
+    )
 
 
 def render_doctor_report(snapshot: CudaSnapshot, findings: list[Finding], *, lang: str = "en") -> str:

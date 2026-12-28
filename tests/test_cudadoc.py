@@ -226,6 +226,28 @@ class CudaDocTests(unittest.TestCase):
             snap = SystemProbe(root_dir=root, env={}, run_cmd=lambda _c: (1, ""), which_fn=lambda _n: None).collect()
             self.assertEqual(snap.dev_nvidia_paths, ("/dev/nvidia0",))
 
+    def test_v030_mixed_cu11_cu12_wheels_and_env_snippet(self) -> None:
+        from cudadoc.doctor import render_cuda_env_snippet
+
+        s_mix = CudaSnapshot(
+            gpus=[GpuDevice("NVIDIA GeForce RTX 4090", "570.124", "8.9", 24564, 22000)],
+            installed_ml_packages=("nvidia-cublas-cu11", "nvidia-cublas-cu12"),
+        )
+        self.assertIn("CU021", {f.code for f in run_diagnostics(s_mix)})
+
+        sh_out = render_cuda_env_snippet("/usr/local/cuda-12.8/", shell="sh")
+        self.assertIn("export CUDA_HOME=/usr/local/cuda-12.8", sh_out)
+        self.assertIn("export LD_LIBRARY_PATH=/usr/local/cuda-12.8/lib64:", sh_out)
+        fish_out = render_cuda_env_snippet("/usr/local/cuda-12.8", shell="fish")
+        self.assertIn("set -gx CUDA_HOME /usr/local/cuda-12.8", fish_out)
+        self.assertIn("fish_add_path -P /usr/local/cuda-12.8/bin", fish_out)
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = main(["env", "--cuda", "/usr/local/cuda-12.8"])
+        self.assertEqual(rc, 0)
+        self.assertIn("export CUDA_HOME=/usr/local/cuda-12.8", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
