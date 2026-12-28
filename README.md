@@ -1,0 +1,60 @@
+# cudadoc
+
+**Zero-dependency Linux & WSL2 NVIDIA / CUDA / PyTorch / Docker GPU conflict doctor.**
+
+> 🇨🇳 [中文文档 (README_ZH.md)](README_ZH.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+
+`cudadoc` runs a **100% read-only, sub-100ms, 18-rule health check** without importing `torch` (zero GPU context allocation, zero VRAM overhead, zero third-party packages) to pinpoint why `torch.cuda.is_available()` is `False`, why `nvidia-smi` fails after a kernel update, why Blackwell (`sm_120`) GPUs crash with `no kernel image`, or why Docker `--gpus all` / WSL2 fails.
+
+## QuickStart
+
+```bash
+# Instant read-only 18-rule CUDA/PyTorch/Docker health check (touches nothing)
+uvx cudadoc doctor
+
+# Chinese output + self-contained offline HTML report
+uvx cudadoc doctor --lang zh --html cuda-report.html
+
+# Print the exact PyTorch uv / pip install command matched to your GPU & driver
+uvx cudadoc torch-cmd
+
+# GitHub Issue / PR ready Markdown or JSON
+uvx cudadoc doctor --markdown
+uvx cudadoc doctor --json
+```
+
+## 18 Read-Only Diagnostic Rules (`CU001`–`CU018`)
+
+| Code | Category | What It Catches |
+| :--- | :--- | :--- |
+| `CU001` | Driver | `NVML: Driver/library version mismatch` (driver updated without reboot) |
+| `CU002` | Driver | Running `/proc/driver/nvidia/version` kernel module != userspace `nvidia-smi` |
+| `CU003` | Driver | Open-source `nouveau` active instead of `nvidia` |
+| `CU004` | Driver | Secure Boot Kernel Lockdown blocking unsigned DKMS `nvidia.ko` |
+| `CU005` | Driver | Missing `nvidia_uvm` module / `/dev/nvidia-uvm` (`cudaErrorUnknown`) |
+| `CU006` | Env | `CUDA_VISIBLE_DEVICES=""` / `-1` / out-of-range GPU index silently hiding GPUs |
+| `CU007` | PyTorch | CPU-only PyTorch wheel (`+cpu`) installed on an NVIDIA GPU host |
+| `CU008` | PyTorch | PyTorch `+cuXXX` wheel runtime newer than host driver max CUDA |
+| `CU009` | PyTorch | Blackwell (`sm_120`, RTX 50-series) running pre-`cu128` PyTorch (`no kernel image`) |
+| `CU010` | Toolkit | `nvcc` toolkit newer than host driver max CUDA |
+| `CU011` | Toolkit | Multi-CUDA split-brain across `/usr/local/cuda-*`, `nvcc`, `CUDA_HOME`, `LD_LIBRARY_PATH` |
+| `CU012` | Env | Stale `CUDA_HOME` pointing to a nonexistent toolkit directory |
+| `CU013` | Docker | Docker installed without `nvidia-container-toolkit` or `nvidia` daemon runtime |
+| `CU014` | WSL2 | Linux-native `libcuda.so` shadowing Windows `/usr/lib/wsl/lib` inside WSL2 |
+| `CU015` | Perms | Missing read/write permissions on `/dev/nvidia*` (`video`/`render` groups) |
+| `CU016` | Wayland | Wayland desktop running NVIDIA with `nvidia-drm.modeset=N` |
+| `CU017` | Env | `CUDA_CACHE_DISABLE=1` causing repeated PTX JIT startup stalls |
+| `CU018` | Driver | `libcuda.so.1` missing from `ldconfig -p` dynamic linker cache |
+
+## Safety & Privacy
+
+- **100% Read-Only**: `cudadoc` never modifies system files, packages, or driver configs.
+- **Zero VRAM Allocation**: Reads PyTorch wheel metadata via `importlib.metadata` rather than importing `torch`.
+- **Zero Telemetry / Zero Network**: Works completely offline.
+
+## License
+
+[MIT](LICENSE)
