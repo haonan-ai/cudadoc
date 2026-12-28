@@ -2,6 +2,15 @@
 
 All notable changes to `cudadoc` will be documented in this file.
 
+## [0.2.0] - 2026-12-28
+
+### Added
+- **ONNX Runtime CPU/GPU collision & Triton missing C compiler check (`CU019`)**: Detects simultaneous `onnxruntime` + `onnxruntime-gpu` installation (silent `CUDAExecutionProvider` fallback) and `triton` installed without `gcc`/`clang` on `PATH` using zero-import `importlib.metadata`.
+- **Critically low free VRAM / zombie GPU process check (`CU020`)**: Queries `memory.free` alongside `memory.total` in the same `nvidia-smi` call (zero extra latency) to flag GPUs with `< 512 MiB` free VRAM before `torch.OutOfMemoryError` hits.
+
+### Fixed
+- **Skipped `/dev/nvidia-caps` directory in `CU015` permission probe**: Only character device nodes (`/dev/nvidia0`, `/dev/nvidiactl`, `/dev/nvidia-uvm`) are checked for user `rw` access, preventing false positives on Ubuntu 24.04 hosts.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added

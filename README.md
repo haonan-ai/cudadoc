@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-`cudadoc` runs a **100% read-only, sub-100ms, 18-rule health check** without importing `torch` (zero GPU context allocation, zero VRAM overhead, zero third-party packages) to pinpoint why `torch.cuda.is_available()` is `False`, why `nvidia-smi` fails after a kernel update, why Blackwell (`sm_120`) GPUs crash with `no kernel image`, or why Docker `--gpus all` / WSL2 fails.
+`cudadoc` runs a **100% read-only, sub-100ms, 20-rule health check** without importing `torch` (zero GPU context allocation, zero VRAM overhead, zero third-party packages) to pinpoint why `torch.cuda.is_available()` is `False`, why `nvidia-smi` fails after a kernel update, why Blackwell (`sm_120`) GPUs crash with `no kernel image`, or why Docker `--gpus all` / WSL2 fails.
 
 ## QuickStart
 
@@ -26,7 +26,7 @@ uvx cudadoc doctor --markdown
 uvx cudadoc doctor --json
 ```
 
-## 18 Read-Only Diagnostic Rules (`CU001`–`CU018`)
+## 20 Read-Only Diagnostic Rules (`CU001`–`CU020`)
 
 | Code | Category | What It Catches |
 | :--- | :--- | :--- |
@@ -48,6 +48,8 @@ uvx cudadoc doctor --json
 | `CU016` | Wayland | Wayland desktop running NVIDIA with `nvidia-drm.modeset=N` |
 | `CU017` | Env | `CUDA_CACHE_DISABLE=1` causing repeated PTX JIT startup stalls |
 | `CU018` | Driver | `libcuda.so.1` missing from `ldconfig -p` dynamic linker cache |
+| `CU019` | PyTorch | Simultaneous `onnxruntime` (CPU) + `onnxruntime-gpu` collision, or `triton` missing `gcc`/`clang` |
+| `CU020` | VRAM | Critically low free GPU VRAM (`< 512 MiB`) from another process or zombie CUDA context |
 
 ## Safety & Privacy
 

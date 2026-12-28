@@ -4,7 +4,7 @@
 
 > 🇬🇧 [English Documentation (README.md)](README.md)
 
-`cudadoc` **100% 只读、零外网请求、不 `import torch`（零显存占用）**，100 毫秒内完成 18 项高频排错，直接定位为什么 `torch.cuda.is_available()` 返回 `False`、为什么更新系统后 `nvidia-smi` 报 `Driver/library version mismatch`、为什么 RTX 50 系（Blackwell `sm_120`）报 `no kernel image`、为什么 WSL2 / Docker `--gpus all` 找不到显卡，并给出匹配本机驱动的精准 PyTorch `uv`/`pip` 安装命令。
+`cudadoc` **100% 只读、零外网请求、不 `import torch`（零显存占用）**，100 毫秒内完成 20 项高频排错，直接定位为什么 `torch.cuda.is_available()` 返回 `False`、为什么更新系统后 `nvidia-smi` 报 `Driver/library version mismatch`、为什么 RTX 50 系（Blackwell `sm_120`）报 `no kernel image`、为什么 `onnxruntime` 静默退回 CPU、为什么 WSL2 / Docker `--gpus all` 找不到显卡，并给出匹配本机驱动的精准 PyTorch `uv`/`pip` 安装命令。
 
 ## 快速开始
 

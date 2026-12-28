@@ -192,6 +192,40 @@ class CudaDocTests(unittest.TestCase):
             self.assertEqual(data["version"], __version__)
             self.assertIn("recommended_pytorch", data)
 
+    def test_v020_onnx_collision_triton_cc_vram_pressure_and_nvidia_caps_dir(self) -> None:
+        # CU019: onnxruntime + onnxruntime-gpu collision
+        s_onnx = CudaSnapshot(
+            gpus=[GpuDevice("NVIDIA GeForce RTX 4090", "570.124", "8.9", 24564, 22000)],
+            installed_ml_packages=("onnxruntime", "onnxruntime-gpu"),
+        )
+        self.assertIn("CU019", {f.code for f in run_diagnostics(s_onnx)})
+
+        # CU019: triton installed without gcc/clang
+        s_triton = CudaSnapshot(
+            gpus=[GpuDevice("NVIDIA GeForce RTX 4090", "570.124", "8.9", 24564, 22000)],
+            installed_ml_packages=("triton",),
+            has_c_compiler=False,
+        )
+        self.assertIn("CU019", {f.code for f in run_diagnostics(s_triton)})
+
+        # CU020: low free VRAM (< 512 MiB)
+        s_vram = CudaSnapshot(
+            gpus=[GpuDevice("NVIDIA GeForce RTX 5060 Ti", "595.99.02", "12.0", 16311, 128)],
+        )
+        self.assertIn("CU020", {f.code for f in run_diagnostics(s_vram)})
+
+        # 5-column nvidia-smi query parses memory_free_mib cleanly
+        parsed = parse_nvidia_smi_query("NVIDIA GeForce RTX 5060 Ti, 595.99.02, 12.0, 16311 MiB, 14200 MiB\n")
+        self.assertEqual(parsed[0].memory_free_mib, 14200)
+
+        # /dev/nvidia-caps directory must NOT be treated as an unreadable char device
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "dev/nvidia-caps").mkdir(parents=True)
+            (root / "dev/nvidia0").write_text("", encoding="utf-8")
+            snap = SystemProbe(root_dir=root, env={}, run_cmd=lambda _c: (1, ""), which_fn=lambda _n: None).collect()
+            self.assertEqual(snap.dev_nvidia_paths, ("/dev/nvidia0",))
+
 
 if __name__ == "__main__":
     unittest.main()
