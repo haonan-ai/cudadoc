@@ -12,6 +12,7 @@ class GpuDevice:
     driver_version: str = ""
     compute_cap: str = ""  # e.g. "12.0", "8.9", "8.6"
     memory_mib: int | None = None
+    memory_free_mib: int | None = None
 
     @property
     def compute_cap_tuple(self) -> tuple[int, int] | None:
@@ -54,6 +55,8 @@ class CudaSnapshot:
     cuda_cache_disable: str = ""
     torch_version: str = ""  # e.g. "2.7.0+cu128", "2.5.1+cpu", ""
     torch_cuda_tag: str = ""  # "cu128" | "cpu" | "rocm..." | ""
+    installed_ml_packages: tuple[str, ...] = ()  # e.g. onnxruntime, onnxruntime-gpu, triton
+    has_c_compiler: bool = True
     docker_installed: bool = False
     nvidia_ctk_installed: bool = False
     docker_has_nvidia_runtime: bool = False
@@ -110,6 +113,8 @@ class CudaSnapshot:
             "cuda_cache_disable": self.cuda_cache_disable,
             "torch_version": self.torch_version,
             "torch_cuda_tag": self.torch_cuda_tag,
+            "installed_ml_packages": list(self.installed_ml_packages),
+            "has_c_compiler": self.has_c_compiler,
             "docker_installed": self.docker_installed,
             "nvidia_ctk_installed": self.nvidia_ctk_installed,
             "docker_has_nvidia_runtime": self.docker_has_nvidia_runtime,
@@ -121,7 +126,7 @@ class CudaSnapshot:
 
 @dataclass(frozen=True)
 class Finding:
-    code: str  # CU000..CU018
+    code: str  # CU000..CU020
     severity: str  # ERROR | WARN | INFO | OK
     title_en: str
     title_zh: str

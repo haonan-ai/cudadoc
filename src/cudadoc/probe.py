@@ -92,12 +92,18 @@ def parse_nvidia_smi_query(text: str) -> list[GpuDevice]:
             m = re.search(r"(\d+)", parts[3])
             if m:
                 mem_mib = int(m.group(1))
+        mem_free: int | None = None
+        if len(parts) >= 5:
+            mf = re.search(r"(\d+)", parts[4])
+            if mf:
+                mem_free = int(mf.group(1))
         gpus.append(
             GpuDevice(
                 name=parts[0],
                 driver_version=parts[1],
                 compute_cap=parts[2] if re.match(r"^\d+\.\d+$", parts[2]) else "",
                 memory_mib=mem_mib,
+                memory_free_mib=mem_free,
             )
         )
     return gpus
@@ -222,10 +228,18 @@ class SystemProbe:
             rc_q, out_q = self.run_cmd(
                 [
                     "nvidia-smi",
-                    "--query-gpu=name,driver_version,compute_cap,memory.total",
+                    "--query-gpu=name,driver_version,compute_cap,memory.total,memory.free",
                     "--format=csv,noheader",
                 ]
             )
+            if rc_q != 0:
+                rc_q, out_q = self.run_cmd(
+                    [
+                        "nvidia-smi",
+                        "--query-gpu=name,driver_version,compute_cap,memory.total",
+                        "--format=csv,noheader",
+                    ]
+                )
             if rc_q == 0:
                 gpus = parse_nvidia_smi_query(out_q)
                 if not drv_ver and gpus:
@@ -258,9 +272,18 @@ class SystemProbe:
         except OSError:
             pass
 
-        # 4. PyTorch metadata (instant, zero GPU init!)
+        # 4. PyTorch & related GPU package metadata (instant, zero GPU init!)
         torch_ver = self._detect_torch_version()
         torch_tag = parse_torch_cuda_tag(torch_ver)
+        ml_pkgs: list[str] = []
+        if self.root_dir == Path("/"):
+            for pkg_name in ("onnxruntime", "onnxruntime-gpu", "triton", "bitsandbytes", "flash-attn", "vllm"):
+                try:
+                    importlib.metadata.version(pkg_name)
+                    ml_pkgs.append(pkg_name)
+                except importlib.metadata.PackageNotFoundError:
+                    pass
+        has_cc = bool(self.which_fn("gcc") or self.which_fn("clang") or self.which_fn("cc"))
 
         # 5. Docker & nvidia-container-toolkit
         docker_inst = bool(self.which_fn("docker"))
@@ -326,6 +349,8 @@ class SystemProbe:
             cuda_cache_disable=self.env.get("CUDA_CACHE_DISABLE", "").strip(),
             torch_version=torch_ver,
             torch_cuda_tag=torch_tag,
+            installed_ml_packages=tuple(ml_pkgs),
+            has_c_compiler=has_cc,
             docker_installed=docker_inst,
             nvidia_ctk_installed=nctk_inst,
             docker_has_nvidia_runtime=docker_nv_rt,

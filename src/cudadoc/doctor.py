@@ -1,4 +1,4 @@
-"""18-rule zero-dependency NVIDIA/CUDA/PyTorch/Docker/WSL2 diagnostic engine + HTML/Markdown renderers."""
+"""20-rule zero-dependency NVIDIA/CUDA/PyTorch/Docker/WSL2 diagnostic engine + HTML/Markdown renderers."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def recommend_pytorch_install(snapshot: CudaSnapshot) -> tuple[str, str, str]:
 
 
 def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
-    """Evaluate all 18 read-only NVIDIA/CUDA/PyTorch/Docker/WSL2 rules."""
+    """Evaluate all 20 read-only NVIDIA/CUDA/PyTorch/Docker/WSL2 rules."""
     findings: list[Finding] = []
     rec_tag, rec_uv, rec_pip = recommend_pytorch_install(snapshot)
 
@@ -463,6 +463,64 @@ def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
                 detail_zh="依赖 `libcuda.so.1` 的程序（PyTorch/Triton/llama.cpp/vLLM）将报找不到动态库。",
                 suggestion_en="Run `sudo ldconfig` (on WSL2, ensure `/usr/lib/wsl/lib` is in `/etc/ld.so.conf.d/`).",
                 suggestion_zh="运行 `sudo ldconfig` 刷新链接缓存（WSL2 请确认 `/usr/lib/wsl/lib` 已加入 `/etc/ld.so.conf.d/`）。",
+                category="driver",
+            )
+        )
+
+    # CU019: `onnxruntime` (CPU) + `onnxruntime-gpu` collision OR `triton` missing C compiler
+    pkgs = set(snapshot.installed_ml_packages)
+    if "onnxruntime" in pkgs and "onnxruntime-gpu" in pkgs:
+        findings.append(
+            Finding(
+                code="CU019",
+                severity="ERROR",
+                title_en="Both `onnxruntime` (CPU) and `onnxruntime-gpu` are installed in the same Python environment",
+                title_zh="同一 Python 环境同时安装了 `onnxruntime`（CPU 版）和 `onnxruntime-gpu`（静默退回 CPU 陷阱）",
+                detail_en=(
+                    "Both packages share the `onnxruntime` module namespace; installing CPU `onnxruntime` overwrites "
+                    "`onnxruntime-gpu` binaries and silently disables `CUDAExecutionProvider`."
+                ),
+                detail_zh=(
+                    "两个包共用 `onnxruntime` 命名空间，混装会互相覆盖二进制导致 `CUDAExecutionProvider` 静默失效退回纯 CPU。"
+                ),
+                suggestion_en="Uninstall both and reinstall GPU only: `pip uninstall -y onnxruntime onnxruntime-gpu && pip install onnxruntime-gpu`.",
+                suggestion_zh="先同时卸载再仅装 GPU 版：`pip uninstall -y onnxruntime onnxruntime-gpu && pip install onnxruntime-gpu`。",
+                category="pytorch",
+            )
+        )
+    elif "triton" in pkgs and not snapshot.has_c_compiler:
+        findings.append(
+            Finding(
+                code="CU019",
+                severity="WARN",
+                title_en="`triton` is installed, but no C compiler (`gcc`/`clang`) was found on `PATH`",
+                title_zh="已安装 `triton`，但系统未检测到 C 编译器（`gcc`/`clang`），`torch.compile` 将在 JIT 阶段崩溃",
+                detail_en="Triton / `torch.compile` compiles C driver shims at runtime and fails with `RuntimeError: Failed to find C compiler` when `gcc`/`clang` is missing.",
+                detail_zh="Triton 与 `torch.compile` 需要在运行时编译 C 桥接代码，缺少 `gcc`/`clang` 会直接报错中断。",
+                suggestion_en="Install `build-essential` (`sudo apt install build-essential` on Ubuntu/Debian).",
+                suggestion_zh="请安装基础编译工具链（Ubuntu/Debian 运行 `sudo apt install build-essential`）。",
+                category="toolkit",
+            )
+        )
+
+    # CU020: Critically low free VRAM (< 512 MiB) on an active GPU
+    tight_gpus = [
+        g
+        for g in snapshot.gpus
+        if g.memory_free_mib is not None and g.memory_mib is not None and g.memory_mib >= 2048 and g.memory_free_mib < 512
+    ]
+    if tight_gpus:
+        desc = ", ".join(f"{g.name} ({g.memory_free_mib}/{g.memory_mib} MiB free)" for g in tight_gpus[:2])
+        findings.append(
+            Finding(
+                code="CU020",
+                severity="WARN",
+                title_en=f"Critically low free GPU VRAM (< 512 MiB): {desc}",
+                title_zh=f"检测到显卡可用显存严重不足（< 512 MiB）：{desc}",
+                detail_en="Another process or zombie CUDA context is occupying nearly all VRAM, which will cause immediate `torch.OutOfMemoryError`.",
+                detail_zh="当前有其他进程或残留僵尸 CUDA 上下文占满了显存，新启动模型会立刻触发 `OutOfMemoryError`。",
+                suggestion_en="Run `nvidia-smi` to inspect active compute processes before launching new workloads.",
+                suggestion_zh="请先运行 `nvidia-smi` 检查占用显存的进程并清理残留任务。",
                 category="driver",
             )
         )
