@@ -248,6 +248,24 @@ class CudaDocTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("export CUDA_HOME=/usr/local/cuda-12.8", buf.getvalue())
 
+    def test_v040_compat_offline_lookup(self) -> None:
+        from cudadoc.doctor import lookup_gpu_compat
+
+        all_rows = lookup_gpu_compat("all")
+        self.assertGreaterEqual(len(all_rows), 5)
+        bw = lookup_gpu_compat("rtx5060ti")
+        self.assertEqual(len(bw), 1)
+        self.assertEqual(bw[0]["sm"], "sm_120")
+        self.assertIn("cu128", bw[0]["recommended_torch"])
+        self.assertEqual(lookup_gpu_compat("nonexistent_gpu_xyz"), [])
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = main(["compat", "sm_89", "--json"])
+        self.assertEqual(rc, 0)
+        parsed = json.loads(buf.getvalue())
+        self.assertEqual(parsed["matches"][0]["sm"], "sm_89")
+
 
 if __name__ == "__main__":
     unittest.main()

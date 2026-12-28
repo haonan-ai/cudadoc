@@ -584,6 +584,68 @@ def render_cuda_env_snippet(cuda_dir: str, *, shell: str = "sh") -> str:
     )
 
 
+GPU_COMPAT_PROFILES: tuple[dict[str, str], ...] = (
+    {
+        "sm": "sm_120",
+        "arch": "Blackwell (RTX 50-series)",
+        "examples": "RTX 5090, RTX 5080, RTX 5070 Ti, RTX 5070, RTX 5060 Ti, RTX 5060",
+        "min_cuda": "12.8",
+        "min_driver": "570.x",
+        "recommended_torch": "cu128 (PyTorch >= 2.7)",
+        "precision": "FP32, TF32, FP16, BF16, FP8, NVFP4",
+    },
+    {
+        "sm": "sm_89",
+        "arch": "Ada Lovelace (RTX 40-series)",
+        "examples": "RTX 4090, RTX 4080, RTX 4070 Ti, RTX 4070, RTX 4060 Ti, RTX 4060",
+        "min_cuda": "11.8",
+        "min_driver": "520.x",
+        "recommended_torch": "cu126 / cu128",
+        "precision": "FP32, TF32, FP16, BF16, FP8",
+    },
+    {
+        "sm": "sm_86",
+        "arch": "Ampere (RTX 30-series)",
+        "examples": "RTX 3090, RTX 3080, RTX 3070, RTX 3060 Ti, RTX 3060, RTX 3050",
+        "min_cuda": "11.1",
+        "min_driver": "455.x",
+        "recommended_torch": "cu124 / cu126 / cu128",
+        "precision": "FP32, TF32, FP16, BF16",
+    },
+    {
+        "sm": "sm_75",
+        "arch": "Turing (RTX 20-series / GTX 16-series)",
+        "examples": "RTX 2080 Ti, RTX 2070, RTX 2060, GTX 1660 Ti, GTX 1650",
+        "min_cuda": "10.0",
+        "min_driver": "410.x",
+        "recommended_torch": "cu124 / cu126 (no native BF16)",
+        "precision": "FP32, FP16, INT8",
+    },
+    {
+        "sm": "sm_61",
+        "arch": "Pascal (GTX 10-series, legacy)",
+        "examples": "GTX 1080 Ti, GTX 1080, GTX 1070, GTX 1060, GTX 1050 Ti",
+        "min_cuda": "8.0 (deprecated in CUDA 12.8+)",
+        "min_driver": "367.x",
+        "recommended_torch": "cu118 / cu124 (PyTorch <= 2.6)",
+        "precision": "FP32 (no Tensor Cores / no BF16)",
+    },
+)
+
+
+def lookup_gpu_compat(query: str) -> list[dict[str, str]]:
+    """Offline lookup of NVIDIA consumer GPU architecture & CUDA/PyTorch compatibility."""
+    q = re.sub(r"[\s_-]+", "", query.strip().lower())
+    if not q or q == "all":
+        return list(GPU_COMPAT_PROFILES)
+    matched: list[dict[str, str]] = []
+    for prof in GPU_COMPAT_PROFILES:
+        hay = re.sub(r"[\s_-]+", "", " ".join(prof.values()).lower())
+        if q in hay:
+            matched.append(prof)
+    return matched
+
+
 def render_doctor_report(snapshot: CudaSnapshot, findings: list[Finding], *, lang: str = "en") -> str:
     rec_tag, rec_uv, _ = recommend_pytorch_install(snapshot)
     gpu_str = (

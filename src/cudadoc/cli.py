@@ -8,6 +8,7 @@ from pathlib import Path
 
 from cudadoc import __version__
 from cudadoc.doctor import (
+    lookup_gpu_compat,
     recommend_pytorch_install,
     render_cuda_env_snippet,
     render_doctor_html,
@@ -44,6 +45,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_env.add_argument("--shell", choices=("sh", "fish"), default="sh", help="Shell syntax (sh|fish)")
     p_env.add_argument("--lang", choices=("en", "zh"), default=None, help="Output language (en|zh)")
 
+    p_cmp = sub.add_parser("compat", help="Offline NVIDIA consumer GPU architecture / SM / CUDA / PyTorch compatibility table.")
+    p_cmp.add_argument("query", nargs="?", default="all", help="GPU model, architecture, or SM tag (e.g. rtx5060ti, sm_120, rtx4090, all)")
+    p_cmp.add_argument("--json", action="store_true", help="Output JSON")
+    p_cmp.add_argument("--lang", choices=("en", "zh"), default=None, help="Output language (en|zh)")
+
     return p
 
 
@@ -56,6 +62,22 @@ def main(argv: list[str] | None = None) -> int:
 
     lang = detect_default_lang(args.lang)
     snap = SystemProbe().collect()
+
+    if args.cmd == "compat":
+        rows = lookup_gpu_compat(args.query)
+        if args.json:
+            print(json.dumps({"query": args.query, "matches": rows}, indent=2, ensure_ascii=False))
+            return 0 if rows else 1
+        if not rows:
+            print(pick(lang, f"No matching GPU profile for {args.query!r}. Try `cudadoc compat all`.", f"未匹配到 {args.query!r}，请尝试 `cudadoc compat all`。"))
+            return 1
+        for r in rows:
+            print(f"[{r['sm']}] {r['arch']}")
+            print(f"  GPUs      : {r['examples']}")
+            print(f"  Min CUDA  : {r['min_cuda']} (driver >= {r['min_driver']})")
+            print(f"  PyTorch   : {r['recommended_torch']}")
+            print(f"  Precision : {r['precision']}")
+        return 0
 
     if args.cmd == "torch-cmd":
         tag, uv_cmd, pip_cmd = recommend_pytorch_install(snap)

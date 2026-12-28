@@ -2,6 +2,11 @@
 
 All notable changes to `cudadoc` will be documented in this file.
 
+## [0.4.0] - 2026-12-28
+
+### Added
+- **Offline GPU architecture & CUDA/PyTorch compatibility lookup (`cudadoc compat <GPU|SM|all> [--json]`)**: Instant lookup table covering Blackwell (`sm_120`), Ada (`sm_89`), Ampere (`sm_86`), Turing (`sm_75`), and Pascal (`sm_61`) minimum driver/CUDA/PyTorch wheels and supported precisions (TF32/BF16/FP8/NVFP4).
+
 ## [0.3.0] - 2026-12-28
 
 ### Added
