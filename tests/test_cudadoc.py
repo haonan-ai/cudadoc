@@ -293,6 +293,26 @@ class CudaDocTests(unittest.TestCase):
         self.assertNotIn("CU022", codes_ok)
         self.assertNotIn("CU023", codes_ok)
 
+    def test_v060_conda_venv_contamination(self) -> None:
+        s_leak = CudaSnapshot(
+            virtual_env="/tmp/proj/.venv",
+            ld_library_path="/home/user/miniforge3/envs/ml/lib:/usr/local/cuda/lib64",
+        )
+        f_leak = [f for f in run_diagnostics(s_leak) if f.code == "CU024"]
+        self.assertEqual(len(f_leak), 1)
+        self.assertEqual(f_leak[0].severity, "ERROR")
+
+        s_both = CudaSnapshot(
+            conda_prefix="/home/user/miniforge3/envs/base",
+            virtual_env="/tmp/proj/.venv",
+        )
+        f_both = [f for f in run_diagnostics(s_both) if f.code == "CU024"]
+        self.assertEqual(len(f_both), 1)
+        self.assertEqual(f_both[0].severity, "WARN")
+
+        s_clean = CudaSnapshot(virtual_env="/tmp/proj/.venv", ld_library_path="/usr/local/cuda/lib64")
+        self.assertNotIn("CU024", {f.code for f in run_diagnostics(s_clean)})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -600,6 +600,54 @@ def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
             )
         )
 
+    # CU024: Hybrid Conda + `.venv` environment leak (inherited PYTHONPATH / LD_LIBRARY_PATH / CONDA_PREFIX)
+    conda_tokens = ("conda", "miniforge", "miniconda", "anaconda", "mambaforge")
+    leaked_vars: list[str] = []
+    if snapshot.virtual_env:
+        venv_norm = snapshot.virtual_env.rstrip("/")
+        for var_name, raw_val in (("PYTHONPATH", snapshot.pythonpath), ("LD_LIBRARY_PATH", snapshot.ld_library_path)):
+            if not raw_val:
+                continue
+            for seg in raw_val.split(":"):
+                s = seg.strip()
+                if not s:
+                    continue
+                low = s.lower()
+                if any(tok in low for tok in conda_tokens) and not s.startswith(venv_norm):
+                    leaked_vars.append(f"{var_name}={s}")
+                    break
+    if leaked_vars or (snapshot.conda_prefix and snapshot.virtual_env):
+        sev = "ERROR" if leaked_vars else "WARN"
+        detail_bits = (
+            f"Leaked Conda path(s) while `VIRTUAL_ENV={snapshot.virtual_env}`: {', '.join(leaked_vars)}."
+            if leaked_vars
+            else f"Both `CONDA_PREFIX={snapshot.conda_prefix}` and `VIRTUAL_ENV={snapshot.virtual_env}` are active simultaneously."
+        )
+        detail_bits_zh = (
+            f"在 `VIRTUAL_ENV={snapshot.virtual_env}` 中检测到泄漏的 Conda 路径：{', '.join(leaked_vars)}。"
+            if leaked_vars
+            else f"当前环境同时激活了 `CONDA_PREFIX={snapshot.conda_prefix}` 与 `VIRTUAL_ENV={snapshot.virtual_env}`。"
+        )
+        findings.append(
+            Finding(
+                code="CU024",
+                severity=sev,
+                title_en="Conda + `.venv` hybrid environment contamination detected (risk of loading mismatched PyTorch/CUDA `.so`)",
+                title_zh="检测到 Conda 与 `.venv` 混用/环境变量泄漏（易导致误载另一环境的旧 PyTorch 或 CUDA `.so` 库）",
+                detail_en=(
+                    f"{detail_bits} Subprocesses launched from Conda into an isolated `.venv` often inherit "
+                    "`PYTHONPATH` or `LD_LIBRARY_PATH` and crash with `no kernel image` or `undefined symbol`."
+                ),
+                detail_zh=(
+                    f"{detail_bits_zh} 在 Conda 环境下嵌套激活或拉起独立 `.venv` 子进程时，继承的 `PYTHONPATH`/`LD_LIBRARY_PATH` "
+                    "常导致 `.venv` 误载 Conda 内不同版本的 PyTorch/CUDA 动态库并报 `no kernel image` 或符号未定义。"
+                ),
+                suggestion_en="Run `conda deactivate` before activating `.venv`, or strip `PYTHONPATH`, `PYTHONHOME`, `LD_LIBRARY_PATH`, and `CONDA_*` when spawning `.venv` workers.",
+                suggestion_zh="激活 `.venv` 前先执行 `conda deactivate`；若从 Conda 程序拉起 `.venv` 子进程，请显式剥离 `PYTHONPATH`/`PYTHONHOME`/`LD_LIBRARY_PATH`/`CONDA_*`。",
+                category="env",
+            )
+        )
+
     if not findings:
         findings.append(
             Finding(

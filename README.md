@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-`cudadoc` runs a **100% read-only, sub-100ms, 20-rule health check** without importing `torch` (zero GPU context allocation, zero VRAM overhead, zero third-party packages) to pinpoint why `torch.cuda.is_available()` is `False`, why `nvidia-smi` fails after a kernel update, why Blackwell (`sm_120`) GPUs crash with `no kernel image`, or why Docker `--gpus all` / WSL2 fails.
+`cudadoc` runs a **100% read-only, sub-100ms, 24-rule health check** without importing `torch` (zero GPU context allocation, zero VRAM overhead, zero third-party packages) to pinpoint why `torch.cuda.is_available()` is `False`, why `nvidia-smi` fails after a kernel update, why Blackwell (`sm_120`) GPUs crash with `no kernel image`, or why Docker `--gpus all` / WSL2 / Conda+`.venv` fails.
 
 ## QuickStart
 
@@ -26,7 +26,7 @@ uvx cudadoc doctor --markdown
 uvx cudadoc doctor --json
 ```
 
-## 20 Read-Only Diagnostic Rules (`CU001`–`CU020`)
+## 24 Read-Only Diagnostic Rules (`CU001`–`CU024`)
 
 | Code | Category | What It Catches |
 | :--- | :--- | :--- |
@@ -50,6 +50,10 @@ uvx cudadoc doctor --json
 | `CU018` | Driver | `libcuda.so.1` missing from `ldconfig -p` dynamic linker cache |
 | `CU019` | PyTorch | Simultaneous `onnxruntime` (CPU) + `onnxruntime-gpu` collision, or `triton` missing `gcc`/`clang` |
 | `CU020` | VRAM | Critically low free GPU VRAM (`< 512 MiB`) from another process or zombie CUDA context |
+| `CU021` | PyTorch | Mixed CUDA 11 & CUDA 12 `nvidia-*` wheels in the same virtual environment |
+| `CU022` | Toolkit | `nvcc` version != installed PyTorch `+cuXXX` wheel CUDA version (breaks CUDA C++ extensions) |
+| `CU023` | Docker | Tiny `/dev/shm` (`< 256 MiB`, Docker default `64 MiB`) causing DataLoader `SIGBUS` crashes |
+| `CU024` | Env | Conda + `.venv` hybrid activation or leaked `PYTHONPATH`/`LD_LIBRARY_PATH` loading wrong CUDA `.so` |
 
 ## Safety & Privacy
 

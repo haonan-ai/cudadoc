@@ -383,4 +383,7 @@ class SystemProbe:
             wsl_shadow_libcuda_paths=tuple(wsl_shadows),
             ldconfig_has_libcuda=ldconfig_libcuda,
             dev_shm_mib=dev_shm_mib,
+            conda_prefix=self.env.get("CONDA_PREFIX", "").strip(),
+            virtual_env=self.env.get("VIRTUAL_ENV", "").strip(),
+            pythonpath=self.env.get("PYTHONPATH", "").strip(),
         )

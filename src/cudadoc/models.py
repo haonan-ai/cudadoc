@@ -66,6 +66,9 @@ class CudaSnapshot:
     wsl_shadow_libcuda_paths: tuple[str, ...] = ()
     ldconfig_has_libcuda: bool | None = None
     dev_shm_mib: int | None = None
+    conda_prefix: str = ""
+    virtual_env: str = ""
+    pythonpath: str = ""
 
     @property
     def pkg_manager(self) -> str:
@@ -123,6 +126,9 @@ class CudaSnapshot:
             "wsl_shadow_libcuda_paths": list(self.wsl_shadow_libcuda_paths),
             "ldconfig_has_libcuda": self.ldconfig_has_libcuda,
             "dev_shm_mib": self.dev_shm_mib,
+            "conda_prefix": self.conda_prefix,
+            "virtual_env": self.virtual_env,
+            "pythonpath": self.pythonpath,
         }
 
 
