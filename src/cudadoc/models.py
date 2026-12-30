@@ -69,6 +69,10 @@ class CudaSnapshot:
     conda_prefix: str = ""
     virtual_env: str = ""
     pythonpath: str = ""
+    nofile_soft: int | None = None
+    nofile_hard: int | None = None
+    cuda_launch_blocking: str = ""
+    torch_use_cuda_dsa: str = ""
 
     @property
     def pkg_manager(self) -> str:
@@ -118,6 +122,10 @@ class CudaSnapshot:
             "torch_version": self.torch_version,
             "torch_cuda_tag": self.torch_cuda_tag,
             "installed_ml_packages": list(self.installed_ml_packages),
+            "nofile_soft": self.nofile_soft,
+            "nofile_hard": self.nofile_hard,
+            "cuda_launch_blocking": self.cuda_launch_blocking,
+            "torch_use_cuda_dsa": self.torch_use_cuda_dsa,
             "has_c_compiler": self.has_c_compiler,
             "docker_installed": self.docker_installed,
             "nvidia_ctk_installed": self.nvidia_ctk_installed,

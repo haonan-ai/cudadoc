@@ -2,6 +2,12 @@
 
 All notable changes to `cudadoc` will be documented in this file.
 
+## [0.7.0] - 2026-12-30
+
+### Added
+- **Low `ulimit -n` open-file soft limit check (`CU025`)**: Detects default `RLIMIT_NOFILE <= 1024` (with higher hard limit available) on GPU hosts that triggers `Too many open files` / `received 0 items of ancdata` crashes in multi-worker PyTorch `DataLoader` training, suggesting exact `ulimit -n` adjustment.
+- **Forgotten CUDA debug serialization check (`CU026`)**: Flags `CUDA_LAUNCH_BLOCKING=1` and `TORCH_USE_CUDA_DSA=1` left exported in the environment that silently slow GPU training/inference by 3x–10x.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added

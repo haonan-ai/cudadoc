@@ -347,6 +347,19 @@ class SystemProbe:
             except OSError:
                 dev_shm_mib = None
 
+        # 10. Open file descriptor soft/hard limit (ulimit -n 1024 crashes multi-worker DataLoader)
+        nofile_soft: int | None = None
+        nofile_hard: int | None = None
+        if self.root_dir == Path("/"):
+            try:
+                import resource
+
+                soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+                nofile_soft = int(soft)
+                nofile_hard = int(hard)
+            except (ImportError, OSError, ValueError):
+                pass
+
         return CudaSnapshot(
             os_name=os_name,
             os_id=os_id,
@@ -386,4 +399,8 @@ class SystemProbe:
             conda_prefix=self.env.get("CONDA_PREFIX", "").strip(),
             virtual_env=self.env.get("VIRTUAL_ENV", "").strip(),
             pythonpath=self.env.get("PYTHONPATH", "").strip(),
+            nofile_soft=nofile_soft,
+            nofile_hard=nofile_hard,
+            cuda_launch_blocking=self.env.get("CUDA_LAUNCH_BLOCKING", "").strip(),
+            torch_use_cuda_dsa=self.env.get("TORCH_USE_CUDA_DSA", "").strip(),
         )

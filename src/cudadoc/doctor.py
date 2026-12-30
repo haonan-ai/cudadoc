@@ -648,6 +648,61 @@ def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
             )
         )
 
+    # CU025: Low `ulimit -n` soft FD limit (<= 1024) causes PyTorch multi-worker DataLoader crashes
+    if (
+        snapshot.has_nvidia_hardware_or_driver
+        and snapshot.nofile_soft is not None
+        and 0 < snapshot.nofile_soft <= 1024
+        and (snapshot.nofile_hard is None or snapshot.nofile_hard >= 4096)
+    ):
+        target_lim = min(65536, snapshot.nofile_hard) if snapshot.nofile_hard else 65536
+        findings.append(
+            Finding(
+                code="CU025",
+                severity="WARN",
+                title_en=f"Low open-file limit (`ulimit -n` soft={snapshot.nofile_soft}) — multi-worker PyTorch DataLoader risks `Too many open files`",
+                title_zh=f"文件描述符软上限过低（`ulimit -n` 仅 {snapshot.nofile_soft}）——多进程 PyTorch DataLoader 易报 `Too many open files` 崩溃",
+                detail_en=(
+                    f"Soft RLIMIT_NOFILE is {snapshot.nofile_soft} (hard={snapshot.nofile_hard or '?'}). "
+                    "PyTorch's default `file_descriptor` tensor sharing strategy opens multiple FDs per worker/batch and crashes high-worker training."
+                ),
+                detail_zh=(
+                    f"当前 RLIMIT_NOFILE 软上限为 {snapshot.nofile_soft}（硬上限 {snapshot.nofile_hard or '?'}）。"
+                    "PyTorch 默认的 `file_descriptor` 共享内存策略在高 `num_workers` 训练时会耗尽 FD 并抛出 `received 0 items of ancdata` / `Too many open files`。"
+                ),
+                suggestion_en=f"Raise the soft limit in your training shell before launching: `ulimit -n {target_lim}`.",
+                suggestion_zh=f"启动训练前在终端提高软上限：`ulimit -n {target_lim}`。",
+                category="env",
+            )
+        )
+
+    # CU026: Forgotten CUDA debug serialization env vars (`CUDA_LAUNCH_BLOCKING=1` / `TORCH_USE_CUDA_DSA=1`)
+    debug_flags: list[str] = []
+    if snapshot.cuda_launch_blocking not in {"", "0", "false", "False"}:
+        debug_flags.append(f"CUDA_LAUNCH_BLOCKING={snapshot.cuda_launch_blocking}")
+    if snapshot.torch_use_cuda_dsa not in {"", "0", "false", "False"}:
+        debug_flags.append(f"TORCH_USE_CUDA_DSA={snapshot.torch_use_cuda_dsa}")
+    if debug_flags:
+        joined = ", ".join(debug_flags)
+        findings.append(
+            Finding(
+                code="CU026",
+                severity="WARN",
+                title_en=f"CUDA synchronous debug flag(s) left enabled ({joined}) — silently slows GPU throughput",
+                title_zh=f"检测到残留的 CUDA 同步调试环境变量（{joined}）——会令 GPU 训练/推理吞吐暴跌",
+                detail_en=(
+                    "Forcing synchronous CUDA kernel launches or device-side assertions prevents CPU/GPU overlap "
+                    "and often degrades PyTorch/JAX training speed by 3x–10x when left exported after debugging."
+                ),
+                detail_zh=(
+                    "开启同步 CUDA 核启动或设备端断言会彻底阻断 CPU/GPU 流水线重叠，调试完忘记取消导出常导致训练速度莫名变慢 3–10 倍。"
+                ),
+                suggestion_en="Unset debug vars for normal runs: `unset CUDA_LAUNCH_BLOCKING TORCH_USE_CUDA_DSA`.",
+                suggestion_zh="非排错场景请立即取消：`unset CUDA_LAUNCH_BLOCKING TORCH_USE_CUDA_DSA`。",
+                category="env",
+            )
+        )
+
     if not findings:
         findings.append(
             Finding(
