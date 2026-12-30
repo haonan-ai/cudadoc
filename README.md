@@ -7,12 +7,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-`cudadoc` runs a **100% read-only, sub-100ms, 24-rule health check** without importing `torch` (zero GPU context allocation, zero VRAM overhead, zero third-party packages) to pinpoint why `torch.cuda.is_available()` is `False`, why `nvidia-smi` fails after a kernel update, why Blackwell (`sm_120`) GPUs crash with `no kernel image`, or why Docker `--gpus all` / WSL2 / Conda+`.venv` fails.
+`cudadoc` runs a **100% read-only, sub-100ms, 26-rule health check (`CU001`–`CU026`)** without importing `torch` (zero GPU context allocation, zero VRAM overhead, zero third-party packages) to pinpoint why `torch.cuda.is_available()` is `False`, why `nvidia-smi` fails after a kernel update, why Blackwell (`sm_120`) GPUs crash with `no kernel image`, or why Docker `--gpus all` / WSL2 / Conda+`.venv` fails.
 
 ## QuickStart
 
 ```bash
-# Instant read-only 18-rule CUDA/PyTorch/Docker health check (touches nothing)
+# Instant read-only 26-rule CUDA/PyTorch/Docker health check (touches nothing)
 uvx cudadoc doctor
 
 # Chinese output + self-contained offline HTML report
@@ -21,12 +21,15 @@ uvx cudadoc doctor --lang zh --html cuda-report.html
 # Print the exact PyTorch uv / pip install command matched to your GPU & driver
 uvx cudadoc torch-cmd
 
+# Offline NVIDIA GPU architecture & minimum CUDA/PyTorch compatibility lookup
+uvx cudadoc compat "RTX 5060 Ti"
+
 # GitHub Issue / PR ready Markdown or JSON
 uvx cudadoc doctor --markdown
 uvx cudadoc doctor --json
 ```
 
-## 24 Read-Only Diagnostic Rules (`CU001`–`CU024`)
+## 26 Read-Only Diagnostic Rules (`CU001`–`CU026`)
 
 | Code | Category | What It Catches |
 | :--- | :--- | :--- |
@@ -54,6 +57,8 @@ uvx cudadoc doctor --json
 | `CU022` | Toolkit | `nvcc` version != installed PyTorch `+cuXXX` wheel CUDA version (breaks CUDA C++ extensions) |
 | `CU023` | Docker | Tiny `/dev/shm` (`< 256 MiB`, Docker default `64 MiB`) causing DataLoader `SIGBUS` crashes |
 | `CU024` | Env | Conda + `.venv` hybrid activation or leaked `PYTHONPATH`/`LD_LIBRARY_PATH` loading wrong CUDA `.so` |
+| `CU025` | Runtime | Low open-file limit (`ulimit -n`) risking multi-worker PyTorch DataLoader `Too many open files` |
+| `CU026` | Perf | Leftover CUDA synchronous debug env flags (`CUDA_LAUNCH_BLOCKING=1`, etc.) throttling GPU throughput |
 
 ## Safety & Privacy
 
