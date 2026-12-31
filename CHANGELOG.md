@@ -2,6 +2,12 @@
 
 All notable changes to `cudadoc` will be documented in this file.
 
+## [0.9.0] - 2026-12-31
+
+### Added
+- **PyTorch CUDA allocator conflict & fragmentation check (`CU029`)**: Detects simultaneous conflicting `PYTORCH_CUDA_ALLOC_CONF` + `PYTORCH_ALLOC_CONF` exports and risky `max_split_size_mb < 32` settings.
+- **Forgotten NCCL disable/debug override check (`CU030`)**: Flags `NCCL_P2P_DISABLE=1`, `NCCL_IB_DISABLE=1`, and `NCCL_DEBUG=INFO/TRACE` left exported in the shell environment.
+
 ## [0.8.0] - 2026-12-31
 
 ### Added

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cudadoc"
-version = "0.8.0"
-description = "Zero-dependency Linux/WSL2 NVIDIA, CUDA, PyTorch & Docker GPU conflict doctor (28 read-only rules + offline GPU compat table + PyTorch wheel recommender + strict-CSP offline HTML report)."
+version = "0.9.0"
+description = "Zero-dependency Linux/WSL2 NVIDIA, CUDA, PyTorch & Docker GPU conflict doctor (30 read-only rules + offline GPU compat table + PyTorch wheel recommender + strict-CSP offline HTML report)."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

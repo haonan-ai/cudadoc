@@ -406,4 +406,9 @@ class SystemProbe:
             torch_use_cuda_dsa=self.env.get("TORCH_USE_CUDA_DSA", "").strip(),
             torch_cuda_arch_list=self.env.get("TORCH_CUDA_ARCH_LIST", "").strip(),
             has_ninja=has_ninja,
+            pytorch_cuda_alloc_conf=self.env.get("PYTORCH_CUDA_ALLOC_CONF", "").strip(),
+            pytorch_alloc_conf=self.env.get("PYTORCH_ALLOC_CONF", "").strip(),
+            nccl_p2p_disable=self.env.get("NCCL_P2P_DISABLE", "").strip(),
+            nccl_ib_disable=self.env.get("NCCL_IB_DISABLE", "").strip(),
+            nccl_debug=self.env.get("NCCL_DEBUG", "").strip(),
         )

@@ -75,6 +75,11 @@ class CudaSnapshot:
     torch_use_cuda_dsa: str = ""
     torch_cuda_arch_list: str = ""
     has_ninja: bool = True
+    pytorch_cuda_alloc_conf: str = ""
+    pytorch_alloc_conf: str = ""
+    nccl_p2p_disable: str = ""
+    nccl_ib_disable: str = ""
+    nccl_debug: str = ""
 
     @property
     def pkg_manager(self) -> str:

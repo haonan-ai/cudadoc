@@ -775,6 +775,64 @@ def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
             )
         )
 
+    # CU029: Conflicting PYTORCH_CUDA_ALLOC_CONF & PYTORCH_ALLOC_CONF or extreme max_split_size_mb
+    alloc_old = snapshot.pytorch_cuda_alloc_conf
+    alloc_new = snapshot.pytorch_alloc_conf
+    alloc_issues_en: list[str] = []
+    alloc_issues_zh: list[str] = []
+    if alloc_old and alloc_new and alloc_old != alloc_new:
+        alloc_issues_en.append("both `PYTORCH_CUDA_ALLOC_CONF` and `PYTORCH_ALLOC_CONF` are set with different values")
+        alloc_issues_zh.append("同时设置了值不同的 `PYTORCH_CUDA_ALLOC_CONF` 与 `PYTORCH_ALLOC_CONF`")
+    for var_name, val in (("PYTORCH_CUDA_ALLOC_CONF", alloc_old), ("PYTORCH_ALLOC_CONF", alloc_new)):
+        m_split = re.search(r"max_split_size_mb\s*:\s*(\d+)", val)
+        if m_split and int(m_split.group(1)) < 32:
+            alloc_issues_en.append(f"`{var_name}` sets `max_split_size_mb:{m_split.group(1)}` (< 32 MiB can worsen VRAM fragmentation)")
+            alloc_issues_zh.append(f"`{var_name}` 中 `max_split_size_mb:{m_split.group(1)}` 过小（< 32 MiB 会加剧显存碎片）")
+    if alloc_issues_en:
+        findings.append(
+            Finding(
+                code="CU029",
+                severity="WARN",
+                title_en="PyTorch CUDA allocator environment conflict or risky `max_split_size_mb`",
+                title_zh="PyTorch 显存分配器环境变量冲突或 `max_split_size_mb` 过小",
+                detail_en="; ".join(alloc_issues_en) + ".",
+                detail_zh="；".join(alloc_issues_zh) + "。",
+                suggestion_en="Keep a single clean allocator variable (e.g. `export PYTORCH_ALLOC_CONF=expandable_segments:True` on PyTorch 2.8+ or `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`).",
+                suggestion_zh="请只保留一个分配器变量（如 `export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`），避免冲突或将 `max_split_size_mb` 设得过小。",
+                category="env",
+            )
+        )
+
+    # CU030: Forgotten NCCL debug/disable env vars hurting multi-GPU throughput or flooding logs
+    nccl_flags: list[str] = []
+    if snapshot.nccl_p2p_disable in {"1", "true", "TRUE", "yes"}:
+        nccl_flags.append(f"NCCL_P2P_DISABLE={snapshot.nccl_p2p_disable}")
+    if snapshot.nccl_ib_disable in {"1", "true", "TRUE", "yes"}:
+        nccl_flags.append(f"NCCL_IB_DISABLE={snapshot.nccl_ib_disable}")
+    if snapshot.nccl_debug.upper() in {"INFO", "TRACE"}:
+        nccl_flags.append(f"NCCL_DEBUG={snapshot.nccl_debug}")
+    if nccl_flags:
+        joined_nccl = ", ".join(nccl_flags)
+        findings.append(
+            Finding(
+                code="CU030",
+                severity="INFO" if len(nccl_flags) == 1 and nccl_flags[0].startswith("NCCL_DEBUG=") else "WARN",
+                title_en=f"NCCL override/debug env var(s) active ({joined_nccl})",
+                title_zh=f"检测到残留的 NCCL 禁用或高开销调试变量（{joined_nccl}）",
+                detail_en=(
+                    "`NCCL_P2P_DISABLE=1` / `NCCL_IB_DISABLE=1` force multi-GPU collectives onto slow host fallback paths, "
+                    "and `NCCL_DEBUG=INFO/TRACE` floods stdout/stderr during distributed training."
+                ),
+                detail_zh=(
+                    "`NCCL_P2P_DISABLE=1` / `NCCL_IB_DISABLE=1` 会迫使多卡通信退回慢速路径，"
+                    "`NCCL_DEBUG=INFO/TRACE` 则会在分布式训练中刷出大量日志拖慢吞吐。"
+                ),
+                suggestion_en="Unset temporary NCCL overrides after debugging: `unset NCCL_P2P_DISABLE NCCL_IB_DISABLE NCCL_DEBUG`.",
+                suggestion_zh="非排障场景请取消临时变量：`unset NCCL_P2P_DISABLE NCCL_IB_DISABLE NCCL_DEBUG`。",
+                category="env",
+            )
+        )
+
     if not findings:
         findings.append(
             Finding(
