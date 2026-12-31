@@ -7,12 +7,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-`cudadoc` runs a **100% read-only, sub-100ms, 26-rule health check (`CU001`–`CU026`)** without importing `torch` (zero GPU context allocation, zero VRAM overhead, zero third-party packages) to pinpoint why `torch.cuda.is_available()` is `False`, why `nvidia-smi` fails after a kernel update, why Blackwell (`sm_120`) GPUs crash with `no kernel image`, or why Docker `--gpus all` / WSL2 / Conda+`.venv` fails.
+`cudadoc` runs a **100% read-only, sub-100ms, 28-rule health check (`CU001`–`CU028`)** without importing `torch` (zero GPU context allocation, zero VRAM overhead, zero third-party packages) to pinpoint why `torch.cuda.is_available()` is `False`, why `nvidia-smi` fails after a kernel update, why Blackwell (`sm_120`) GPUs crash with `no kernel image`, or why Docker `--gpus all` / WSL2 / Conda+`.venv` fails.
 
 ## QuickStart
 
 ```bash
-# Instant read-only 26-rule CUDA/PyTorch/Docker health check (touches nothing)
+# Instant read-only 28-rule CUDA/PyTorch/Docker health check (touches nothing)
 uvx cudadoc doctor
 
 # Chinese output + self-contained offline HTML report
@@ -29,7 +29,7 @@ uvx cudadoc doctor --markdown
 uvx cudadoc doctor --json
 ```
 
-## 26 Read-Only Diagnostic Rules (`CU001`–`CU026`)
+## 28 Read-Only Diagnostic Rules (`CU001`–`CU028`)
 
 | Code | Category | What It Catches |
 | :--- | :--- | :--- |
@@ -59,6 +59,8 @@ uvx cudadoc doctor --json
 | `CU024` | Env | Conda + `.venv` hybrid activation or leaked `PYTHONPATH`/`LD_LIBRARY_PATH` loading wrong CUDA `.so` |
 | `CU025` | Runtime | Low open-file limit (`ulimit -n`) risking multi-worker PyTorch DataLoader `Too many open files` |
 | `CU026` | Perf | Leftover CUDA synchronous debug env flags (`CUDA_LAUNCH_BLOCKING=1`, etc.) throttling GPU throughput |
+| `CU027` | Toolchain | `TORCH_CUDA_ARCH_LIST` excludes local GPU compute capability (e.g. missing Blackwell `12.0`) |
+| `CU028` | Toolchain | `ninja` build tool missing when both `nvcc` and PyTorch are installed (slow/broken extension builds) |
 
 ## Safety & Privacy
 
