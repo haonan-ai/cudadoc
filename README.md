@@ -29,7 +29,7 @@ uvx cudadoc doctor --markdown
 uvx cudadoc doctor --json
 ```
 
-## 28 Read-Only Diagnostic Rules (`CU001`–`CU028`)
+## 30 Read-Only Diagnostic Rules (`CU001`–`CU030`)
 
 | Code | Category | What It Catches |
 | :--- | :--- | :--- |
@@ -61,6 +61,8 @@ uvx cudadoc doctor --json
 | `CU026` | Perf | Leftover CUDA synchronous debug env flags (`CUDA_LAUNCH_BLOCKING=1`, etc.) throttling GPU throughput |
 | `CU027` | Toolchain | `TORCH_CUDA_ARCH_LIST` excludes local GPU compute capability (e.g. missing Blackwell `12.0`) |
 | `CU028` | Toolchain | `ninja` build tool missing when both `nvcc` and PyTorch are installed (slow/broken extension builds) |
+| `CU029` | Env | Conflicting `PYTORCH_CUDA_ALLOC_CONF` & `PYTORCH_ALLOC_CONF` or risky `max_split_size_mb < 32` |
+| `CU030` | Env | Forgotten `NCCL_P2P_DISABLE=1`, `NCCL_IB_DISABLE=1`, or `NCCL_DEBUG=INFO/TRACE` overrides |
 
 ## Safety & Privacy
 
