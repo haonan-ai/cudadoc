@@ -2,6 +2,12 @@
 
 All notable changes to `cudadoc` will be documented in this file.
 
+## [0.8.0] - 2026-12-31
+
+### Added
+- **`TORCH_CUDA_ARCH_LIST` GPU architecture mismatch check (`CU027`)**: Detects when an exported `TORCH_CUDA_ARCH_LIST` excludes the local GPU's compute capability (e.g. `8.0;8.6` on Blackwell `12.0` without `+PTX` forward coverage), catching `no kernel image` extension build traps before compiling `flash-attn`/`vllm`.
+- **Missing `ninja` build tool check (`CU028`)**: Alerts when both `nvcc` and PyTorch are installed without `ninja` in `PATH`, with exact distro/`uv pip` install commands.
+
 ## [0.7.0] - 2026-12-30
 
 ### Added

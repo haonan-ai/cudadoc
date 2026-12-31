@@ -703,6 +703,78 @@ def run_diagnostics(snapshot: CudaSnapshot) -> list[Finding]:
             )
         )
 
+    # CU027: TORCH_CUDA_ARCH_LIST excludes detected local GPU compute capability
+    if snapshot.torch_cuda_arch_list and snapshot.gpus:
+        tokens = [tok.strip() for tok in re.split(r"[;,\s]+", snapshot.torch_cuda_arch_list) if tok.strip()]
+        exact_caps: set[tuple[int, int]] = set()
+        ptx_caps: list[tuple[int, int]] = []
+        for tok in tokens:
+            has_ptx = tok.upper().endswith("+PTX")
+            clean = tok[:-4] if has_ptx else tok
+            m_cap = re.match(r"^(\d+)\.(\d+)$", clean)
+            if m_cap:
+                pair = (int(m_cap.group(1)), int(m_cap.group(2)))
+                exact_caps.add(pair)
+                if has_ptx:
+                    ptx_caps.append(pair)
+        if exact_caps:
+            missing_gpus = [
+                g
+                for g in snapshot.gpus
+                if g.compute_cap_tuple is not None
+                and g.compute_cap_tuple not in exact_caps
+                and not any(p <= g.compute_cap_tuple for p in ptx_caps)
+            ]
+            if missing_gpus:
+                miss_desc = ", ".join(f"{g.name} ({g.compute_cap})" for g in missing_gpus)
+                add_caps = ";".join(sorted({g.compute_cap for g in missing_gpus if g.compute_cap}))
+                findings.append(
+                    Finding(
+                        code="CU027",
+                        severity="WARN",
+                        title_en=f"`TORCH_CUDA_ARCH_LIST={snapshot.torch_cuda_arch_list}` excludes local GPU ({miss_desc})",
+                        title_zh=f"`TORCH_CUDA_ARCH_LIST={snapshot.torch_cuda_arch_list}` 未覆盖本机显卡算力（{miss_desc}）",
+                        detail_en=(
+                            "Custom CUDA C++ extensions (`flash-attn`, `vllm`, `xformers`, `torch.utils.cpp_extension`) built "
+                            "with this `TORCH_CUDA_ARCH_LIST` will fail at runtime with `no kernel image is available for execution on the device`."
+                        ),
+                        detail_zh=(
+                            "使用当前 `TORCH_CUDA_ARCH_LIST` 编译 `flash-attn`/`vllm`/自定义 CUDA 算子时不会生成本机架构代码，"
+                            "运行时将触发 `no kernel image is available for execution on the device` 崩溃。"
+                        ),
+                        suggestion_en=f"Include `{add_caps}` (e.g. `export TORCH_CUDA_ARCH_LIST=\"{snapshot.torch_cuda_arch_list};{add_caps}+PTX\"`) or unset `TORCH_CUDA_ARCH_LIST`.",
+                        suggestion_zh=f"请补充本机算力（如 `export TORCH_CUDA_ARCH_LIST=\"{snapshot.torch_cuda_arch_list};{add_caps}+PTX\"`）或直接 `unset TORCH_CUDA_ARCH_LIST`。",
+                        category="toolchain",
+                    )
+                )
+
+    # CU028: Missing `ninja` build tool when nvcc & PyTorch are installed
+    if snapshot.nvcc_version and snapshot.torch_version and not snapshot.has_ninja:
+        install_cmd = {
+            "apt": "sudo apt install ninja-build",
+            "pacman": "sudo pacman -S ninja",
+            "dnf": "sudo dnf install ninja-build",
+            "zypper": "sudo zypper install ninja",
+        }.get(snapshot.pkg_manager, "pip install ninja")
+        findings.append(
+            Finding(
+                code="CU028",
+                severity="INFO",
+                title_en="`ninja` build tool not found (CUDA C++ extension builds will be slow or fail)",
+                title_zh="未检测到 `ninja` 构建工具（编译 PyTorch CUDA 扩展会极慢或报错）",
+                detail_en=(
+                    "Both `nvcc` and PyTorch are installed, but `ninja` is missing from PATH. "
+                    "`torch.utils.cpp_extension`, `flash-attn`, and `vllm` JIT builds rely on `ninja` for parallel compilation."
+                ),
+                detail_zh=(
+                    "已安装 `nvcc` 与 PyTorch，但缺少 `ninja`。编译 `flash-attn`、`vllm` 或 `torch.utils.cpp_extension` 算子时会退化为单核慢编甚至直接失败。"
+                ),
+                suggestion_en=f"Install Ninja: `{install_cmd}` (or `uv pip install ninja`).",
+                suggestion_zh=f"建议安装 Ninja：`{install_cmd}`（或 `uv pip install ninja`）。",
+                category="toolchain",
+            )
+        )
+
     if not findings:
         findings.append(
             Finding(

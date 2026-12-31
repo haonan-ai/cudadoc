@@ -297,6 +297,7 @@ class SystemProbe:
                 except importlib.metadata.PackageNotFoundError:
                     pass
         has_cc = bool(self.which_fn("gcc") or self.which_fn("clang") or self.which_fn("cc"))
+        has_ninja = bool(self.which_fn("ninja"))
 
         # 5. Docker & nvidia-container-toolkit
         docker_inst = bool(self.which_fn("docker"))
@@ -403,4 +404,6 @@ class SystemProbe:
             nofile_hard=nofile_hard,
             cuda_launch_blocking=self.env.get("CUDA_LAUNCH_BLOCKING", "").strip(),
             torch_use_cuda_dsa=self.env.get("TORCH_USE_CUDA_DSA", "").strip(),
+            torch_cuda_arch_list=self.env.get("TORCH_CUDA_ARCH_LIST", "").strip(),
+            has_ninja=has_ninja,
         )

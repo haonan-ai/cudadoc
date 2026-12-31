@@ -73,6 +73,8 @@ class CudaSnapshot:
     nofile_hard: int | None = None
     cuda_launch_blocking: str = ""
     torch_use_cuda_dsa: str = ""
+    torch_cuda_arch_list: str = ""
+    has_ninja: bool = True
 
     @property
     def pkg_manager(self) -> str:
